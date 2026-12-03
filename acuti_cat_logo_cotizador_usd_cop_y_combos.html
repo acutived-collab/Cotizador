@@ -1,1193 +1,268 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Acuti — Catálogo, Cotizador USD/COP y Creador de Combos</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acuti — Cotizador de Productos</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@latest"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-          },
-        },
-      },
-    };
-  </script>
   <style>
-    /* Scrollbar sutil en estética minimalista clara */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #f8fafc;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #94a3b8;
-    }
-    input[type="number"]::-webkit-inner-spin-button,
-    input[type="number"]::-webkit-outer-spin-button {
-      opacity: 0.6;
-    }
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; }
   </style>
 </head>
-<body class="bg-white text-neutral-900 font-sans antialiased min-h-screen flex flex-col selection:bg-neutral-900 selection:text-white">
+<body class="bg-gray-50 text-gray-900 min-h-screen pb-12">
 
-  <!-- Notificaciones flotantes -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
-
-  <!-- Encabezado Minimalista -->
-  <header class="border-b border-neutral-200 bg-white/95 backdrop-blur sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-      <!-- Marca y referencia al catálogo -->
-      <div class="flex items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-lg bg-neutral-900 text-white flex items-center justify-center font-semibold tracking-tight text-sm">
-            A
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h1 class="text-base sm:text-lg font-semibold tracking-tight text-neutral-900">Acuti Importaciones</h1>
-              <a href="https://importacionesacuti.com/" target="_blank" rel="noopener noreferrer"
-                 class="inline-flex items-center gap-1 text-xs text-neutral-500 hover:text-neutral-900 border border-neutral-200 rounded-md px-2 py-0.5 transition-colors">
-                <span>Catálogo web</span>
-                <i data-lucide="arrow-up-right" class="w-3 h-3"></i>
-              </a>
-            </div>
-            <p class="text-xs text-neutral-500">Precios fijos, cotización USD/COP con ganancia libre y armado de combos</p>
-          </div>
-        </div>
+  <!-- Header / TRM Bar -->
+  <header class="bg-white border-b border-gray-200 sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="bg-black text-white px-3 py-1 font-bold tracking-widest text-lg rounded">ACUTI</div>
+        <span class="text-xs text-gray-500 uppercase tracking-wider hidden sm:inline">Cotizador de Catálogo</span>
       </div>
 
-      <!-- Widget Tasa de Cambio USD -> COP -->
-      <div class="bg-neutral-50 border border-neutral-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center gap-3">
-        <div class="flex items-center justify-between sm:justify-start gap-2.5">
-          <label for="fx-rate-input" class="text-xs font-medium text-neutral-600 whitespace-nowrap">
-            1 USD a COP:
-          </label>
-          <div class="relative flex items-center">
-            <span class="absolute left-2.5 text-xs font-medium text-neutral-400">$</span>
-            <input
-              id="fx-rate-input"
-              type="number"
-              step="0.01"
-              min="1"
-              value="3481.57"
-              class="w-28 bg-white border border-neutral-300 focus:border-neutral-900 focus:outline-none rounded-lg pl-6 pr-2 py-1 text-sm font-semibold text-neutral-900 text-right tabular-nums"
-              aria-label="Tasa de cambio USD a COP"
-            />
-          </div>
-          <button
-            id="btn-refresh-rate"
-            type="button"
-            onclick="updateExchangeRateFromMarket()"
-            class="inline-flex items-center gap-1.5 bg-neutral-900 hover:bg-neutral-800 active:scale-[0.99] text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-all cursor-pointer"
-          >
-            <i id="refresh-rate-icon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-            <span>Actualizar tasa</span>
-          </button>
-        </div>
-
-        <div class="text-[11px] text-neutral-500 sm:border-l sm:border-neutral-200 sm:pl-3 leading-tight">
-          <div id="fx-status-text" class="font-medium text-neutral-700">Ref. 3 dic 2026 (rango $3.481,57 – $3.517,50)</div>
-          <div id="fx-meta-text" class="text-neutral-400">Tasa inicial configurada · Ajuste manual habilitado</div>
-        </div>
+      <!-- Panel TRM -->
+      <div class="flex items-center bg-gray-100 px-3 py-1.5 rounded-lg text-sm border border-gray-200">
+        <i data-lucide="dollar-sign" class="w-4 h-4 text-emerald-600 mr-1"></i>
+        <span class="text-gray-600 font-medium mr-2">TRM Dólar:</span>
+        <input 
+          type="number" 
+          id="trm-input" 
+          class="w-24 bg-white border border-gray-300 rounded px-2 py-0.5 text-right font-semibold text-gray-800 focus:outline-none focus:ring-1 focus:ring-black"
+          step="0.01"
+        />
+        <span class="text-xs text-gray-500 ml-1">COP</span>
+        <button id="btn-refresh-trm" class="ml-2 text-gray-400 hover:text-black transition" title="Actualizar TRM">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+        </button>
       </div>
     </div>
   </header>
 
-  <!-- Cuerpo Principal -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+  <main class="max-w-6xl mx-auto px-4 pt-8">
 
-    <!-- Columna Izquierda: Catálogo de Productos (7 columnas) -->
-    <section class="lg:col-span-7 space-y-6">
-
-      <!-- Controles de búsqueda, categoría y agregar ítem bajo cotización -->
-      <div class="bg-white border border-neutral-200 rounded-xl p-4 space-y-3.5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 class="text-sm font-semibold text-neutral-900">Catálogo de Productos</h2>
-            <p class="text-xs text-neutral-500">Productos con precio fijo en COP y productos bajo cotización en USD</p>
-          </div>
-          <button
-            type="button"
-            onclick="openAddQuoteModal()"
-            class="inline-flex items-center justify-center gap-1.5 bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-medium px-3.5 py-2 rounded-lg transition-colors cursor-pointer"
-          >
-            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-            <span>Agregar ítem bajo cotización</span>
-          </button>
-        </div>
-
-        <div class="flex flex-col sm:flex-row gap-2.5">
-          <div class="relative flex-1">
-            <i data-lucide="search" class="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-            <input
-              id="search-input"
-              type="text"
-              oninput="renderAllProducts()"
-              placeholder="Buscar producto o descripción..."
-              class="w-full bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-neutral-900 focus:outline-none rounded-lg pl-9 pr-3 py-2 text-xs sm:text-sm text-neutral-900 placeholder:text-neutral-400"
-            />
-          </div>
-
-          <!-- Filtros de categoría -->
-          <div id="category-tabs" class="flex items-center gap-1 bg-neutral-100 p-1 rounded-lg overflow-x-auto">
-            <button type="button" data-category="Todos" onclick="setCategory('Todos')" class="cat-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-neutral-900 shadow-xs transition-all cursor-pointer">Todos</button>
-            <button type="button" data-category="iPhone" onclick="setCategory('iPhone')" class="cat-btn px-2.5 py-1 rounded-md text-xs font-medium text-neutral-600 hover:text-neutral-900 transition-all cursor-pointer">iPhone</button>
-            <button type="button" data-category="Audio" onclick="setCategory('Audio')" class="cat-btn px-2.5 py-1 rounded-md text-xs font-medium text-neutral-600 hover:text-neutral-900 transition-all cursor-pointer">Audio</button>
-            <button type="button" data-category="Carga" onclick="setCategory('Carga')" class="cat-btn px-2.5 py-1 rounded-md text-xs font-medium text-neutral-600 hover:text-neutral-900 transition-all cursor-pointer">Carga</button>
-          </div>
-        </div>
+    <!-- Navegación por Categorías -->
+    <div class="flex items-center justify-between border-b border-gray-200 mb-8 overflow-x-auto">
+      <div class="flex space-x-8 pb-3" id="categories-tabs">
+        <!-- Generado dinámicamente -->
       </div>
+    </div>
 
-      <!-- Bloque 1: Productos Bajo Cotización (USD + Ganancia COP) -->
-      <div class="space-y-3">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-neutral-900"></span>
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-neutral-700">
-              Bajo Cotización (USD → COP + Ganancia)
-            </h3>
-          </div>
-          <span id="quote-count-badge" class="text-xs text-neutral-500 tabular-nums">0 productos</span>
-        </div>
-        <div id="quote-products-list" class="grid grid-cols-1 gap-4"></div>
-      </div>
-
-      <!-- Bloque 2: Productos con Precio Fijo -->
-      <div class="space-y-3 pt-2">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-neutral-400"></span>
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-neutral-700">
-              Precio Fijo (Catálogo Acuti)
-            </h3>
-          </div>
-          <span id="fixed-count-badge" class="text-xs text-neutral-500 tabular-nums">0 productos</span>
-        </div>
-        <div id="fixed-products-list" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
-      </div>
-
-    </section>
-
-    <!-- Columna Derecha: Creador de Combos y Resumen (5 columnas) -->
-    <aside class="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
-      <div class="bg-white border border-neutral-200 rounded-xl p-5 shadow-xs space-y-4">
-
-        <!-- Cabecera del Combo -->
-        <div class="flex items-center justify-between border-b border-neutral-100 pb-3.5">
-          <div>
-            <h2 class="text-sm font-semibold text-neutral-900">Creador de Combo</h2>
-            <p class="text-xs text-neutral-500">Combina productos fijos y cotizados</p>
-          </div>
-          <button
-            type="button"
-            onclick="clearCombo()"
-            class="inline-flex items-center gap-1 text-xs text-neutral-500 hover:text-neutral-900 px-2.5 py-1.5 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer"
-          >
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-            <span>Limpiar</span>
-          </button>
-        </div>
-
-        <!-- Nombre del Combo -->
-        <div>
-          <label for="combo-name-input" class="block text-xs font-medium text-neutral-600 mb-1">
-            Nombre del combo o cotización
-          </label>
-          <input
-            id="combo-name-input"
-            type="text"
-            value="Combo Acuti — iPhone + Esenciales"
-            oninput="updateComboPreview()"
-            class="w-full bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-neutral-900 focus:outline-none rounded-lg px-3 py-2 text-sm font-medium text-neutral-900"
-          />
-        </div>
-
-        <!-- Lista de ítems en el combo -->
-        <div id="combo-items-list" class="space-y-2.5 max-h-[360px] overflow-y-auto pr-0.5"></div>
-
-        <!-- Desglose Financiero del Combo -->
-        <div class="bg-neutral-50 border border-neutral-200 rounded-xl p-4 space-y-2.5">
-          <div class="flex items-center justify-between text-xs">
-            <span class="text-neutral-600">Subtotal productos precio fijo:</span>
-            <span id="subtotal-fixed" class="font-medium text-neutral-900 tabular-nums">$0</span>
-          </div>
-          <div class="flex items-center justify-between text-xs">
-            <span class="text-neutral-600">Subtotal productos bajo cotización:</span>
-            <span id="subtotal-quote" class="font-medium text-neutral-900 tabular-nums">$0</span>
-          </div>
-          <div class="flex items-center justify-between text-xs pt-1 border-t border-neutral-200/80">
-            <span class="text-neutral-600 flex items-center gap-1">
-              <i data-lucide="wallet" class="w-3.5 h-3.5 text-neutral-500"></i>
-              Ganancia total acumulada (COP):
-            </span>
-            <span id="total-profit-cop" class="font-semibold text-neutral-900 tabular-nums">$0</span>
-          </div>
-
-          <div class="pt-2.5 border-t border-neutral-200 flex items-baseline justify-between">
-            <div>
-              <span class="text-xs font-semibold uppercase tracking-wide text-neutral-900 block">Valor total del combo</span>
-              <span class="text-[11px] text-neutral-500">Precio final en pesos colombianos</span>
-            </div>
-            <span id="grand-total-cop" class="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 tabular-nums">$0</span>
-          </div>
-        </div>
-
-        <!-- Botones de Acción: Copiar para WhatsApp y Ver Texto -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-          <button
-            type="button"
-            onclick="copyWhatsAppSummary()"
-            class="w-full inline-flex items-center justify-center gap-2 bg-neutral-900 hover:bg-neutral-800 active:scale-[0.99] text-white text-xs font-medium py-2.5 px-4 rounded-lg transition-all cursor-pointer"
-          >
-            <i data-lucide="copy" class="w-4 h-4"></i>
-            <span>Copiar para WhatsApp</span>
-          </button>
-          <button
-            type="button"
-            onclick="toggleQuoteBox()"
-            class="w-full inline-flex items-center justify-center gap-2 bg-white hover:bg-neutral-50 text-neutral-800 border border-neutral-300 text-xs font-medium py-2.5 px-4 rounded-lg transition-colors cursor-pointer"
-          >
-            <i data-lucide="file-text" class="w-4 h-4"></i>
-            <span id="toggle-quote-btn-label">Ver mensaje</span>
-          </button>
-        </div>
-
-        <!-- Área de texto expandible para revisar/copiar mensaje -->
-        <div id="whatsapp-box-container" class="hidden pt-2 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-medium text-neutral-500">Vista previa del texto para WhatsApp:</span>
-            <button type="button" onclick="copyWhatsAppSummary()" class="text-[11px] font-medium text-neutral-900 underline cursor-pointer">
-              Copiar ahora
-            </button>
-          </div>
-          <textarea
-            id="whatsapp-quote-textarea"
-            rows="9"
-            readonly
-            class="w-full bg-neutral-50 border border-neutral-200 rounded-lg p-3 text-xs font-mono text-neutral-700 leading-relaxed focus:outline-none"
-          ></textarea>
-        </div>
-
-      </div>
-    </aside>
+    <!-- Grid de Productos -->
+    <div id="products-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <!-- Generado dinámicamente -->
+    </div>
 
   </main>
 
-  <!-- Modal para agregar un ítem adicional bajo cotización -->
-  <div id="add-quote-modal" class="fixed inset-0 bg-neutral-950/40 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4">
-    <div class="bg-white border border-neutral-200 rounded-xl w-full max-w-md p-6 shadow-xl space-y-4">
-      <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
-        <div>
-          <h3 class="text-sm font-semibold text-neutral-900">Nuevo Ítem Bajo Cotización</h3>
-          <p class="text-xs text-neutral-500">Agrega un producto importado adicional al catálogo</p>
-        </div>
-        <button type="button" onclick="closeAddQuoteModal()" class="text-neutral-400 hover:text-neutral-900 p-1 rounded-lg cursor-pointer">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <form id="add-quote-form" onsubmit="handleCreateQuoteProduct(event)" class="space-y-3.5">
-        <div>
-          <label for="new-quote-name" class="block text-xs font-medium text-neutral-700 mb-1">Nombre del producto</label>
-          <input
-            id="new-quote-name"
-            type="text"
-            required
-            placeholder="Ej: MacBook Air M4 13 pulgadas"
-            class="w-full bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-neutral-900 focus:outline-none rounded-lg px-3 py-2 text-sm text-neutral-900"
-          />
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="new-quote-category" class="block text-xs font-medium text-neutral-700 mb-1">Categoría</label>
-            <select
-              id="new-quote-category"
-              class="w-full bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-neutral-900 focus:outline-none rounded-lg px-3 py-2 text-sm text-neutral-900"
-            >
-              <option value="iPhone">iPhone</option>
-              <option value="Audio">Audio</option>
-              <option value="Carga">Carga</option>
-            </select>
-          </div>
-          <div>
-            <label for="new-quote-usd" class="block text-xs font-medium text-neutral-700 mb-1">Precio base ($ USD)</label>
-            <input
-              id="new-quote-usd"
-              type="number"
-              step="0.01"
-              min="0"
-              value="999"
-              required
-              class="w-full bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-neutral-900 focus:outline-none rounded-lg px-3 py-2 text-sm text-neutral-900 tabular-nums"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label for="new-quote-profit" class="block text-xs font-medium text-neutral-700 mb-1">Ganancia deseada ($ COP)</label>
-          <input
-            id="new-quote-profit"
-            type="number"
-            step="1000"
-            min="0"
-            value="250000"
-            required
-            class="w-full bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-neutral-900 focus:outline-none rounded-lg px-3 py-2 text-sm text-neutral-900 tabular-nums"
-          />
-        </div>
-
-        <div>
-          <label for="new-quote-desc" class="block text-xs font-medium text-neutral-700 mb-1">Descripción</label>
-          <input
-            id="new-quote-desc"
-            type="text"
-            placeholder="Ej: Versión USA, sellado de fábrica, importación a pedido."
-            class="w-full bg-neutral-50 border border-neutral-200 focus:bg-white focus:border-neutral-900 focus:outline-none rounded-lg px-3 py-2 text-sm text-neutral-900"
-          />
-        </div>
-
-        <div class="pt-2 flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onclick="closeAddQuoteModal()"
-            class="px-3.5 py-2 text-xs font-medium text-neutral-600 hover:text-neutral-900 bg-neutral-100 hover:bg-neutral-200 rounded-lg transition-colors cursor-pointer"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            class="px-4 py-2 text-xs font-medium text-white bg-neutral-900 hover:bg-neutral-800 rounded-lg transition-colors cursor-pointer"
-          >
-            Guardar producto
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- Pie de página minimalista -->
-  <footer class="border-t border-neutral-200 bg-neutral-50 py-4 mt-10">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-neutral-500">
-      <span>Acuti Importaciones · Cotizador de productos fijos, importación USD/COP y combos</span>
-      <span>Los precios de catálogo y tasas de cambio son referenciales y pueden ajustarse antes de confirmar el pedido.</span>
-    </div>
-  </footer>
-
   <script>
-    // =========================================================================
-    // 1. ESTADO Y CATÁLOGO INICIAL DE IMPORTACIONES ACUTI
-    // =========================================================================
-    const INITIAL_RATE = 3481.57;
-    let exchangeRate = INITIAL_RATE;
-    let activeCategory = 'Todos';
-
-    let products = [
-      // Productos con precio fijo de Importaciones Acuti
-      {
-        id: 'fixed-adapter-20w',
-        name: 'Adaptador de corriente Apple USB-C de 20 W',
-        category: 'Carga',
-        pricingType: 'fixed',
-        fixedPriceCOP: 110900,
-        usdPrice: 0,
-        profitCOP: 0,
-        description: 'Carga rápida y segura para iPhone, iPad y AirPods.'
-      },
-      {
-        id: 'fixed-cable-60w',
-        name: 'Cable de carga Apple USB-C a USB-C (60 W)',
-        category: 'Carga',
-        pricingType: 'fixed',
-        fixedPriceCOP: 90900,
-        usdPrice: 0,
-        profitCOP: 0,
-        description: 'Cable trenzado de 1 m para cargar y transferir datos.'
-      },
-      {
-        id: 'fixed-airpods-pro-2',
-        name: 'Calidad 1.1 AirPods Pro 2',
-        category: 'Audio',
-        pricingType: 'fixed',
-        fixedPriceCOP: 85900,
-        usdPrice: 0,
-        profitCOP: 0,
-        description: 'Cancelación activa de ruido y audio envolvente. Calidad 1.1.'
-      },
-      {
-        id: 'fixed-airpods-pro-3',
-        name: 'Calidad 1.1 AirPods Pro 3',
-        category: 'Audio',
-        pricingType: 'fixed',
-        fixedPriceCOP: 95900,
-        usdPrice: 0,
-        profitCOP: 0,
-        description: 'Cancelación activa de ruido y audio inmersivo. Calidad 1.1.'
-      },
-      {
-        id: 'fixed-magsafe-1m',
-        name: 'Cargador inalámbrico Apple MagSafe (1 m)',
-        category: 'Carga',
-        pricingType: 'fixed',
-        fixedPriceCOP: 196900,
-        usdPrice: 0,
-        profitCOP: 0,
-        description: 'Carga inalámbrica magnética de hasta 25 W.'
-      },
-
-      // Productos bajo cotización de Importaciones Acuti
-      {
-        id: 'quote-iphone-18-pro',
-        name: 'iPhone 18 Pro',
-        category: 'iPhone',
-        pricingType: 'quote',
-        fixedPriceCOP: 0,
-        usdPrice: 999,
-        profitCOP: 350000,
-        description: 'Versión USA, 100 % original y sellado. Todos los colores y capacidades.'
-      },
-      {
-        id: 'quote-iphone-18-pro-max',
-        name: 'iPhone 18 Pro Max',
-        category: 'iPhone',
-        pricingType: 'quote',
-        fixedPriceCOP: 0,
-        usdPrice: 1199,
-        profitCOP: 400000,
-        description: 'Pantalla de 6,9 pulgadas. Versión USA, 100 % original y sellado.'
-      }
-    ];
-
-    // Ítems en el combo: { productId, quantity }
-    let comboItems = [
-      { productId: 'quote-iphone-18-pro', quantity: 1 },
-      { productId: 'fixed-adapter-20w', quantity: 1 }
-    ];
-
-    // =========================================================================
-    // 2. UTILIDADES DE FORMATO Y CÁLCULO
-    // =========================================================================
-    function formatCOP(value) {
-      const num = Number.isFinite(value) ? value : 0;
-      return new Intl.NumberFormat('es-CO', {
-        style: 'currency',
-        currency: 'COP',
-        maximumFractionDigits: 0
-      }).format(Math.round(num));
-    }
-
-    function formatUSD(value) {
-      const num = Number.isFinite(value) ? value : 0;
-      return new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        currency: 'USD',
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      }).format(num);
-    }
-
-    /**
-     * Calcula los valores financieros de un producto según su tipo:
-     * - 'fixed': precio fijo en COP
-     * - 'quote': baseUSD * exchangeRate + profitCOP
-     */
-    function calculateProductPricing(product) {
-      if (product.pricingType === 'fixed') {
-        const finalCOP = Number(product.fixedPriceCOP) || 0;
-        return {
-          pricingType: 'fixed',
-          usdInput: 0,
-          baseConvertedCOP: finalCOP,
-          profitCOP: 0,
-          finalCOP
-        };
-      }
-
-      const usdInput = Math.max(0, Number(product.usdPrice) || 0);
-      const profitCOP = Math.max(0, Number(product.profitCOP) || 0);
-      const baseConvertedCOP = usdInput * exchangeRate;
-      const finalCOP = baseConvertedCOP + profitCOP;
-
-      return {
-        pricingType: 'quote',
-        usdInput,
-        baseConvertedCOP,
-        profitCOP,
-        finalCOP
-      };
-    }
-
-    // =========================================================================
-    // 3. ACTUALIZACIÓN DE TASA DE CAMBIO USD -> COP DESDE MERCADO / APIS
-    // =========================================================================
-    async function updateExchangeRateFromMarket() {
-      const btn = document.getElementById('btn-refresh-rate');
-      const icon = document.getElementById('refresh-rate-icon');
-      const statusText = document.getElementById('fx-status-text');
-      const metaText = document.getElementById('fx-meta-text');
-
-      btn.disabled = true;
-      icon.classList.add('animate-spin');
-      statusText.textContent = 'Consultando tasa USD/COP...';
-
-      const providers = [
+    // Estado de la Aplicación
+    const state = {
+      trm: 3481.57,
+      categoryActive: 'Todos',
+      categories: ['Todos', 'iPhone', 'Audio', 'Carga', 'Teclados'],
+      productos: [
         {
-          name: 'open.er-api.com',
-          url: 'https://open.er-api.com/v6/latest/USD',
-          parse: (data) => (data && data.rates && typeof data.rates.COP === 'number' ? data.rates.COP : null)
+          id: 'adaptador-20w',
+          nombre: 'Adaptador de corriente Apple USB-C de 20 W',
+          categoria: 'Carga',
+          descripcion: 'Carga rápida y segura para iPhone, iPad y AirPods.',
+          precioBaseCOP: 110900,
+          descuentoCOP: 0,
+          badge: 'Precio catálogo'
         },
         {
-          name: 'frankfurter.app',
-          url: 'https://api.frankfurter.app/latest?from=USD&to=COP',
-          parse: (data) => (data && data.rates && typeof data.rates.COP === 'number' ? data.rates.COP : null)
+          id: 'cable-60w',
+          nombre: 'Cable de carga Apple USB-C a USB-C (60 W)',
+          categoria: 'Carga',
+          descripcion: 'Cable trenzado de 1 m para cargar y transferir datos.',
+          precioBaseCOP: 90900,
+          descuentoCOP: 0,
+          badge: 'Precio catálogo'
+        },
+        {
+          id: 'airpods-pro-2',
+          nombre: 'AirPods Pro 2',
+          categoria: 'Audio',
+          descripcion: 'Cancelación activa de ruido y audio envolvente. Calidad 1.1.',
+          precioBaseCOP: 85900,
+          descuentoCOP: 0,
+          badge: 'Calidad 1.1'
+        },
+        {
+          id: 'airpods-pro-3',
+          nombre: 'AirPods Pro 3',
+          categoria: 'Audio',
+          descripcion: 'Cancelación activa de ruido y audio inmersivo. Calidad 1.1.',
+          precioBaseCOP: 95900,
+          descuentoCOP: 0,
+          badge: 'Calidad 1.1'
+        },
+        {
+          id: 'magsafe-1m',
+          nombre: 'Cargador inalámbrico Apple MagSafe (1 m)',
+          categoria: 'Carga',
+          descripcion: 'Carga inalámbrica magnética de hasta 25 W.',
+          precioBaseCOP: 196900,
+          descuentoCOP: 0,
+          badge: 'Precio catálogo'
+        },
+        {
+          id: 'teclado-g61',
+          nombre: 'Teclado G61 (60%)',
+          categoria: 'Teclados',
+          descripcion: 'Teclado silencioso compacto G61 en blanco y negro con conexión USB-C.',
+          precioBaseCOP: 89900,
+          descuentoCOP: 0,
+          badge: 'Regular'
+        },
+        {
+          id: 'teclado-k61-topo',
+          nombre: 'Teclado K61 (60%)',
+          categoria: 'Teclados',
+          descripcion: 'Teclado mecánico compacto K61 en blanco con patrón topográfico.',
+          precioBaseCOP: 109900,
+          descuentoCOP: 0,
+          badge: 'Patrón Topográfico'
+        },
+        {
+          id: 'teclado-k61-verde',
+          nombre: 'Teclado K61 (60%)',
+          categoria: 'Teclados',
+          descripcion: 'Teclado mecánico compacto K61 en degradado verde con conexión USB-C.',
+          precioBaseCOP: 119900,
+          descuentoCOP: 0,
+          badge: 'Degradado Verde'
         }
-      ];
+      ]
+    };
 
-      let updated = false;
+    // Formateador de moneda
+    const formatCOP = (val) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(val);
 
-      for (const provider of providers) {
+    // Obtención automática de TRM
+    async function fetchTRM() {
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/USD');
+        const data = await res.json();
+        if (data && data.rates && data.rates.COP) {
+          state.trm = data.rates.COP;
+        }
+      } catch (e) {
+        console.warn('API principal de TRM falló, intentando respaldo...', e);
         try {
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 6000);
-          const response = await fetch(provider.url, { signal: controller.signal });
-          clearTimeout(timeoutId);
-
-          if (!response.ok) continue;
-          const data = await response.json();
-          const rate = provider.parse(data);
-
-          if (typeof rate === 'number' && Number.isFinite(rate) && rate > 100) {
-            const roundedRate = Number(rate.toFixed(2));
-            exchangeRate = roundedRate;
-            document.getElementById('fx-rate-input').value = roundedRate.toFixed(2);
-
-            const nowStr = new Date().toLocaleString('es-CO', {
-              dateStyle: 'medium',
-              timeStyle: 'short'
-            });
-
-            statusText.textContent = `Actualizada: $${roundedRate.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} COP`;
-            metaText.textContent = `Fuente: ${provider.name} · ${nowStr}`;
-            showToast(`Tasa actualizada a $${roundedRate.toLocaleString('es-CO', { minimumFractionDigits: 2 })} COP (${provider.name})`);
-            updated = true;
-            break;
+          const resBackup = await fetch('https://api.frankfurter.app/latest?from=USD&to=COP');
+          const dataBackup = await resBackup.json();
+          if (dataBackup && dataBackup.rates && dataBackup.rates.COP) {
+            state.trm = dataBackup.rates.COP;
           }
         } catch (err) {
-          // Si falla un proveedor, se intenta el siguiente automáticamente
-          console.warn(`Proveedor ${provider.name} no disponible:`, err);
+          console.warn('Usando TRM de respaldo por defecto.');
         }
       }
-
-      if (!updated) {
-        statusText.textContent = `Sin conexión a API · Tasa activa: $${exchangeRate.toLocaleString('es-CO', { minimumFractionDigits: 2 })} COP`;
-        metaText.textContent = 'Puedes editar el valor manualmente en el campo USD → COP';
-        showToast('No se pudo consultar la API en línea. Se mantiene la tasa actual.', 'warning');
-      }
-
-      btn.disabled = false;
-      icon.classList.remove('animate-spin');
-      recalculateAllViews();
+      document.getElementById('trm-input').value = state.trm.toFixed(2);
+      renderProductos();
     }
 
-    // =========================================================================
-    // 4. RENDERIZADO DE CATÁLOGO Y PRODUCTOS BAJO COTIZACIÓN
-    // =========================================================================
-    function setCategory(category) {
-      activeCategory = category;
-      document.querySelectorAll('.cat-btn').forEach((btn) => {
-        const isSelected = btn.dataset.category === category;
-        btn.className = isSelected
-          ? 'cat-btn px-2.5 py-1 rounded-md text-xs font-medium bg-white text-neutral-900 shadow-xs transition-all cursor-pointer'
-          : 'cat-btn px-2.5 py-1 rounded-md text-xs font-medium text-neutral-600 hover:text-neutral-900 transition-all cursor-pointer';
-      });
-      renderAllProducts();
+    // Renderizar pestañas de categorías
+    function renderCategories() {
+      const container = document.getElementById('categories-tabs');
+      container.innerHTML = state.categories.map(cat => `
+        <button 
+          onclick="setCategory('${cat}')"
+          class="text-sm font-medium whitespace-nowrap transition-colors py-1 ${
+            state.categoryActive === cat 
+              ? 'text-black border-b-2 border-black font-semibold' 
+              : 'text-gray-500 hover:text-gray-900'
+          }">
+          ${cat}
+        </button>
+      `).join('');
     }
 
-    function getFilteredProducts() {
-      const query = (document.getElementById('search-input').value || '').trim().toLowerCase();
-      return products.filter((p) => {
-        const matchesCat = activeCategory === 'Todos' || p.category === activeCategory;
-        const matchesQuery =
-          !query ||
-          p.name.toLowerCase().includes(query) ||
-          p.description.toLowerCase().includes(query) ||
-          p.category.toLowerCase().includes(query);
-        return matchesCat && matchesQuery;
-      });
+    function setCategory(cat) {
+      state.categoryActive = cat;
+      renderCategories();
+      renderProductos();
     }
 
-    function renderAllProducts() {
-      const filtered = getFilteredProducts();
-      const quoteProducts = filtered.filter((p) => p.pricingType === 'quote');
-      const fixedProducts = filtered.filter((p) => p.pricingType === 'fixed');
+    // Renderizar Productos
+    function renderProductos() {
+      const grid = document.getElementById('products-grid');
+      const filtered = state.productos.filter(p => state.categoryActive === 'Todos' || p.categoria === state.categoryActive);
 
-      document.getElementById('quote-count-badge').textContent =
-        `${quoteProducts.length} ${quoteProducts.length === 1 ? 'producto' : 'productos'}`;
-      document.getElementById('fixed-count-badge').textContent =
-        `${fixedProducts.length} ${fixedProducts.length === 1 ? 'producto' : 'productos'}`;
-
-      renderQuoteProducts(quoteProducts);
-      renderFixedProducts(fixedProducts);
-      lucide.createIcons();
-    }
-
-    function renderQuoteProducts(list) {
-      const container = document.getElementById('quote-products-list');
-      if (!list.length) {
-        container.innerHTML = `
-          <div class="border border-dashed border-neutral-200 rounded-xl p-6 text-center text-xs text-neutral-500">
-            No hay productos bajo cotización con el filtro actual.
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = list.map((p) => {
-        const calc = calculateProductPricing(p);
-        const isCustomItem = !['quote-iphone-18-pro', 'quote-iphone-18-pro-max'].includes(p.id);
+      grid.innerHTML = filtered.map(p => {
+        const descuento = Number(p.descuentoCOP) || 0;
+        const precioFinal = Math.max(0, p.precioBaseCOP - descuento);
+        const tieneDescuento = descuento > 0;
 
         return `
-          <article class="bg-white border border-neutral-200 hover:border-neutral-300 rounded-xl p-4 sm:p-5 transition-colors space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-              <div class="space-y-1">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-700">${p.category}</span>
-                  <span class="text-[11px] font-medium px-2 py-0.5 rounded-md border border-neutral-200 text-neutral-600">Bajo cotización</span>
-                </div>
-                <h4 class="text-sm sm:text-base font-semibold text-neutral-900">${escapeHtml(p.name)}</h4>
-                <p class="text-xs text-neutral-500 leading-relaxed">${escapeHtml(p.description)}</p>
+          <div class="bg-white rounded-xl border border-gray-200 p-6 flex flex-col justify-between shadow-sm hover:shadow-md transition">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-semibold uppercase tracking-wider text-gray-400">${p.categoria}</span>
+                <span class="text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full font-medium border border-gray-200">${p.badge}</span>
               </div>
-              ${isCustomItem ? `
-                <button
-                  type="button"
-                  onclick="removeCustomProduct('${p.id}')"
-                  title="Eliminar ítem adicional"
-                  class="self-start text-neutral-400 hover:text-neutral-900 p-1.5 rounded-lg hover:bg-neutral-100 transition-colors cursor-pointer"
-                >
-                  <i data-lucide="trash-2" class="w-4 h-4"></i>
-                </button>
-              ` : ''}
+              <h3 class="font-bold text-lg text-gray-900 mb-1">${p.nombre}</h3>
+              <p class="text-xs text-gray-500 mb-6">${p.descripcion}</p>
             </div>
 
-            <!-- Entradas de Precio Base USD y Ganancia COP -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-neutral-50 border border-neutral-200/80 rounded-xl p-3.5">
+            <div class="border-t border-gray-100 pt-4 space-y-4">
+              <!-- Entrada Descuento Opcional -->
               <div>
-                <label for="usd-input-${p.id}" class="block text-xs font-medium text-neutral-700 mb-1">
-                  Precio base en dólares ($ USD)
-                </label>
-                <div class="relative flex items-center">
-                  <span class="absolute left-3 text-xs font-medium text-neutral-400">$</span>
-                  <input
-                    id="usd-input-${p.id}"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value="${p.usdPrice}"
-                    oninput="handleQuoteFieldChange('${p.id}', 'usdPrice', this.value)"
-                    class="w-full bg-white border border-neutral-300 focus:border-neutral-900 focus:outline-none rounded-lg pl-7 pr-3 py-1.5 text-sm font-semibold text-neutral-900 tabular-nums"
+                <label class="block text-xs text-gray-500 mb-1">Descuento adicional ($ COP)</label>
+                <div class="relative">
+                  <span class="absolute left-2.5 top-1.5 text-xs text-gray-400">$</span>
+                  <input 
+                    type="number" 
+                    value="${p.descuentoCOP || ''}" 
+                    placeholder="0"
+                    oninput="updateDiscount('${p.id}', this.value)"
+                    class="w-full bg-gray-50 border border-gray-200 rounded pl-6 pr-2 py-1 text-xs text-gray-800 focus:outline-none focus:ring-1 focus:ring-black"
                   />
                 </div>
               </div>
 
-              <div>
-                <label for="profit-input-${p.id}" class="block text-xs font-medium text-neutral-700 mb-1">
-                  Ganancia deseada ($ COP)
-                </label>
-                <div class="relative flex items-center">
-                  <span class="absolute left-3 text-xs font-medium text-neutral-400">$</span>
-                  <input
-                    id="profit-input-${p.id}"
-                    type="number"
-                    step="5000"
-                    min="0"
-                    value="${p.profitCOP}"
-                    oninput="handleQuoteFieldChange('${p.id}', 'profitCOP', this.value)"
-                    class="w-full bg-white border border-neutral-300 focus:border-neutral-900 focus:outline-none rounded-lg pl-7 pr-3 py-1.5 text-sm font-semibold text-neutral-900 tabular-nums"
-                  />
+              <!-- Resumen de Precio -->
+              <div class="bg-gray-50 p-3 rounded-lg border border-gray-100 flex items-center justify-between">
+                <div>
+                  <span class="block text-[10px] uppercase font-bold text-gray-400">Precio Final</span>
+                  ${tieneDescuento ? `<span class="text-xs text-gray-400 line-through mr-1">${formatCOP(p.precioBaseCOP)}</span>` : ''}
+                  <span class="font-bold text-gray-900 text-base">${formatCOP(precioFinal)}</span>
                 </div>
+                ${tieneDescuento ? `<span class="text-[10px] bg-red-50 text-red-600 px-1.5 py-0.5 rounded font-semibold">-${formatCOP(descuento)}</span>` : ''}
               </div>
             </div>
-
-            <!-- Desglose en COP y Botón Agregar al Combo -->
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-              <div class="grid grid-cols-3 gap-3 text-xs flex-1">
-                <div class="bg-neutral-50 border border-neutral-200/70 rounded-lg px-2.5 py-2">
-                  <span class="text-[11px] text-neutral-500 block">Base USD → COP</span>
-                  <span id="base-cop-${p.id}" class="font-semibold text-neutral-800 tabular-nums">${formatCOP(calc.baseConvertedCOP)}</span>
-                </div>
-                <div class="bg-neutral-50 border border-neutral-200/70 rounded-lg px-2.5 py-2">
-                  <span class="text-[11px] text-neutral-500 block">Tu ganancia</span>
-                  <span id="profit-cop-${p.id}" class="font-semibold text-neutral-800 tabular-nums">${formatCOP(calc.profitCOP)}</span>
-                </div>
-                <div class="bg-neutral-900 text-white rounded-lg px-2.5 py-2">
-                  <span class="text-[11px] text-neutral-300 block">Precio final COP</span>
-                  <span id="final-cop-${p.id}" class="font-bold text-white tabular-nums">${formatCOP(calc.finalCOP)}</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onclick="addToCombo('${p.id}')"
-                class="sm:self-stretch inline-flex items-center justify-center gap-1.5 bg-neutral-900 hover:bg-neutral-800 active:scale-[0.99] text-white text-xs font-medium px-4 py-2.5 rounded-lg transition-all cursor-pointer whitespace-nowrap"
-              >
-                <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                <span>Agregar al combo</span>
-              </button>
-            </div>
-          </article>
-        `;
-      }).join('');
-    }
-
-    function renderFixedProducts(list) {
-      const container = document.getElementById('fixed-products-list');
-      if (!list.length) {
-        container.innerHTML = `
-          <div class="col-span-full border border-dashed border-neutral-200 rounded-xl p-6 text-center text-xs text-neutral-500">
-            No hay productos de precio fijo con el filtro actual.
           </div>
         `;
-        return;
-      }
-
-      container.innerHTML = list.map((p) => {
-        const calc = calculateProductPricing(p);
-        return `
-          <article class="bg-white border border-neutral-200 hover:border-neutral-300 rounded-xl p-4 transition-colors flex flex-col justify-between gap-4">
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-700">${p.category}</span>
-                <span class="text-[11px] text-neutral-400">Precio fijo</span>
-              </div>
-              <h4 class="text-sm font-semibold text-neutral-900 leading-snug">${escapeHtml(p.name)}</h4>
-              <p class="text-xs text-neutral-500 leading-relaxed">${escapeHtml(p.description)}</p>
-            </div>
-
-            <div class="pt-2.5 border-t border-neutral-100 flex items-center justify-between gap-2">
-              <div>
-                <span class="text-[11px] text-neutral-400 block">Precio catálogo</span>
-                <span class="text-sm font-bold text-neutral-900 tabular-nums">${formatCOP(calc.finalCOP)}</span>
-              </div>
-              <button
-                type="button"
-                onclick="addToCombo('${p.id}')"
-                class="inline-flex items-center gap-1.5 bg-neutral-100 hover:bg-neutral-900 text-neutral-900 hover:text-white text-xs font-medium px-3 py-2 rounded-lg transition-colors cursor-pointer"
-              >
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                <span>Agregar</span>
-              </button>
-            </div>
-          </article>
-        `;
       }).join('');
-    }
 
-    /**
-     * Actualiza en tiempo real los valores en COP al modificar USD o ganancia COP
-     * sin perder el foco del input que está escribiendo el usuario.
-     */
-    function handleQuoteFieldChange(productId, field, rawValue) {
-      const product = products.find((p) => p.id === productId);
-      if (!product) return;
-
-      const parsed = parseFloat(rawValue);
-      product[field] = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
-
-      const calc = calculateProductPricing(product);
-      const baseEl = document.getElementById(`base-cop-${productId}`);
-      const profitEl = document.getElementById(`profit-cop-${productId}`);
-      const finalEl = document.getElementById(`final-cop-${productId}`);
-
-      if (baseEl) baseEl.textContent = formatCOP(calc.baseConvertedCOP);
-      if (profitEl) profitEl.textContent = formatCOP(calc.profitCOP);
-      if (finalEl) finalEl.textContent = formatCOP(calc.finalCOP);
-
-      renderCombo();
-    }
-
-    function recalculateAllViews() {
-      products.forEach((p) => {
-        if (p.pricingType === 'quote') {
-          const calc = calculateProductPricing(p);
-          const baseEl = document.getElementById(`base-cop-${p.id}`);
-          const profitEl = document.getElementById(`profit-cop-${p.id}`);
-          const finalEl = document.getElementById(`final-cop-${p.id}`);
-          if (baseEl) baseEl.textContent = formatCOP(calc.baseConvertedCOP);
-          if (profitEl) profitEl.textContent = formatCOP(calc.profitCOP);
-          if (finalEl) finalEl.textContent = formatCOP(calc.finalCOP);
-        }
-      });
-      renderCombo();
-    }
-
-    // =========================================================================
-    // 5. MODAL PARA AGREGAR ÍTEM ADICIONAL BAJO COTIZACIÓN
-    // =========================================================================
-    function openAddQuoteModal() {
-      document.getElementById('add-quote-form').reset();
-      document.getElementById('new-quote-usd').value = '999';
-      document.getElementById('new-quote-profit').value = '250000';
-      const modal = document.getElementById('add-quote-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      document.getElementById('new-quote-name').focus();
-    }
-
-    function closeAddQuoteModal() {
-      const modal = document.getElementById('add-quote-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function handleCreateQuoteProduct(event) {
-      event.preventDefault();
-      const name = document.getElementById('new-quote-name').value.trim();
-      const category = document.getElementById('new-quote-category').value;
-      const usdPrice = Math.max(0, parseFloat(document.getElementById('new-quote-usd').value) || 0);
-      const profitCOP = Math.max(0, parseFloat(document.getElementById('new-quote-profit').value) || 0);
-      const descInput = document.getElementById('new-quote-desc').value.trim();
-
-      if (!name) return;
-
-      const newProduct = {
-        id: 'quote-custom-' + Date.now(),
-        name,
-        category,
-        pricingType: 'quote',
-        fixedPriceCOP: 0,
-        usdPrice,
-        profitCOP,
-        description: descInput || 'Producto bajo cotización en USD · Importación a pedido.'
-      };
-
-      products.unshift(newProduct);
-      closeAddQuoteModal();
-      renderAllProducts();
-      showToast(`"${name}" agregado a productos bajo cotización`);
-    }
-
-    function removeCustomProduct(productId) {
-      products = products.filter((p) => p.id !== productId);
-      comboItems = comboItems.filter((item) => item.productId !== productId);
-      renderAllProducts();
-      renderCombo();
-      showToast('Ítem bajo cotización eliminado');
-    }
-
-    // =========================================================================
-    // 6. CREADOR DE COMBOS, SUBTOTALES, GANANCIA Y RESUMEN WHATSAPP
-    // =========================================================================
-    function addToCombo(productId) {
-      const product = products.find((p) => p.id === productId);
-      if (!product) return;
-
-      const existing = comboItems.find((item) => item.productId === productId);
-      if (existing) {
-        existing.quantity += 1;
-      } else {
-        comboItems.push({ productId, quantity: 1 });
-      }
-
-      renderCombo();
-      showToast(`Agregado al combo: ${product.name}`);
-    }
-
-    function changeComboQty(productId, delta) {
-      const item = comboItems.find((i) => i.productId === productId);
-      if (!item) return;
-
-      const nextQty = item.quantity + delta;
-      if (nextQty <= 0) {
-        removeComboItem(productId);
-        return;
-      }
-      item.quantity = nextQty;
-      renderCombo();
-    }
-
-    function setComboQtyDirect(productId, rawVal) {
-      const qty = parseInt(rawVal, 10);
-      if (!Number.isFinite(qty) || qty <= 0) {
-        removeComboItem(productId);
-        return;
-      }
-      const item = comboItems.find((i) => i.productId === productId);
-      if (item) {
-        item.quantity = qty;
-        renderCombo();
-      }
-    }
-
-    function removeComboItem(productId) {
-      comboItems = comboItems.filter((i) => i.productId !== productId);
-      renderCombo();
-    }
-
-    function clearCombo() {
-      if (!comboItems.length) return;
-      comboItems = [];
-      renderCombo();
-      showToast('Combo vaciado');
-    }
-
-    function renderCombo() {
-      const container = document.getElementById('combo-items-list');
-
-      let subtotalFixed = 0;
-      let subtotalQuote = 0;
-      let totalProfitCOP = 0;
-
-      if (!comboItems.length) {
-        container.innerHTML = `
-          <div class="border border-dashed border-neutral-200 rounded-xl p-6 text-center space-y-1">
-            <p class="text-xs font-medium text-neutral-600">Tu combo está vacío</p>
-            <p class="text-[11px] text-neutral-400">Agrega productos de precio fijo o bajo cotización desde el catálogo.</p>
-          </div>
-        `;
-      } else {
-        container.innerHTML = comboItems.map((item) => {
-          const product = products.find((p) => p.id === item.productId);
-          if (!product) return '';
-
-          const calc = calculateProductPricing(product);
-          const lineTotal = calc.finalCOP * item.quantity;
-          const lineProfit = calc.profitCOP * item.quantity;
-
-          if (product.pricingType === 'fixed') {
-            subtotalFixed += lineTotal;
-          } else {
-            subtotalQuote += lineTotal;
-            totalProfitCOP += lineProfit;
-          }
-
-          return `
-            <div class="bg-neutral-50 border border-neutral-200/80 rounded-xl p-3 flex items-center justify-between gap-2.5">
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-white border border-neutral-200 text-neutral-600">
-                    ${product.pricingType === 'fixed' ? 'Fijo' : 'Cotización'}
-                  </span>
-                  <h4 class="text-xs font-semibold text-neutral-900 truncate">${escapeHtml(product.name)}</h4>
-                </div>
-                <div class="text-[11px] text-neutral-500 mt-1 tabular-nums flex items-center gap-2 flex-wrap">
-                  <span>${formatCOP(calc.finalCOP)} c/u</span>
-                  ${product.pricingType === 'quote'
-                    ? `<span>· ${formatUSD(calc.usdInput)}</span><span>· Ganancia: ${formatCOP(lineProfit)}</span>`
-                    : ''}
-                </div>
-              </div>
-
-              <!-- Control de cantidad -->
-              <div class="flex items-center bg-white border border-neutral-300 rounded-lg">
-                <button
-                  type="button"
-                  onclick="changeComboQty('${product.id}', -1)"
-                  aria-label="Disminuir cantidad"
-                  class="p-1.5 text-neutral-600 hover:text-neutral-900 cursor-pointer"
-                >
-                  <i data-lucide="minus" class="w-3 h-3"></i>
-                </button>
-                <input
-                  type="number"
-                  min="1"
-                  value="${item.quantity}"
-                  onchange="setComboQtyDirect('${product.id}', this.value)"
-                  aria-label="Cantidad de ${escapeHtml(product.name)}"
-                  class="w-8 text-center text-xs font-semibold text-neutral-900 focus:outline-none tabular-nums"
-                />
-                <button
-                  type="button"
-                  onclick="changeComboQty('${product.id}', 1)"
-                  aria-label="Aumentar cantidad"
-                  class="p-1.5 text-neutral-600 hover:text-neutral-900 cursor-pointer"
-                >
-                  <i data-lucide="plus" class="w-3 h-3"></i>
-                </button>
-              </div>
-
-              <!-- Subtotal de línea y eliminar -->
-              <div class="text-right min-w-[78px]">
-                <div class="text-xs font-bold text-neutral-900 tabular-nums">${formatCOP(lineTotal)}</div>
-                <button
-                  type="button"
-                  onclick="removeComboItem('${product.id}')"
-                  class="text-[11px] text-neutral-400 hover:text-neutral-900 cursor-pointer"
-                >
-                  Quitar
-                </button>
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      const grandTotalCOP = subtotalFixed + subtotalQuote;
-
-      document.getElementById('subtotal-fixed').textContent = formatCOP(subtotalFixed);
-      document.getElementById('subtotal-quote').textContent = formatCOP(subtotalQuote);
-      document.getElementById('total-profit-cop').textContent = formatCOP(totalProfitCOP);
-      document.getElementById('grand-total-cop').textContent = formatCOP(grandTotalCOP);
-
-      updateComboPreview();
       lucide.createIcons();
     }
 
-    function buildWhatsAppSummaryText() {
-      const comboName = (document.getElementById('combo-name-input').value || 'Combo Acuti').trim();
-      let subtotalFixed = 0;
-      let subtotalQuote = 0;
-
-      const lines = [];
-      lines.push(`*${comboName}*`);
-      lines.push(`Acuti Importaciones · Tasa USD/COP: $${exchangeRate.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-      lines.push('----------------------------------------');
-
-      comboItems.forEach((item) => {
-        const product = products.find((p) => p.id === item.productId);
-        if (!product) return;
-        const calc = calculateProductPricing(product);
-        const lineTotal = calc.finalCOP * item.quantity;
-
-        if (product.pricingType === 'fixed') {
-          subtotalFixed += lineTotal;
-          lines.push(`• ${item.quantity}x ${product.name} — ${formatCOP(lineTotal)}`);
-        } else {
-          subtotalQuote += lineTotal;
-          lines.push(`• ${item.quantity}x ${product.name} (Cotización ${formatUSD(calc.usdInput)}) — ${formatCOP(lineTotal)}`);
-        }
-      });
-
-      const grandTotal = subtotalFixed + subtotalQuote;
-      lines.push('----------------------------------------');
-      if (subtotalFixed > 0) lines.push(`Subtotal precio fijo: ${formatCOP(subtotalFixed)}`);
-      if (subtotalQuote > 0) lines.push(`Subtotal bajo cotización: ${formatCOP(subtotalQuote)}`);
-      lines.push(`*TOTAL COMBO: ${formatCOP(grandTotal)}*`);
-      lines.push('Sujeto a disponibilidad y confirmación de pedido.');
-
-      return lines.join('\n');
-    }
-
-    function updateComboPreview() {
-      const textarea = document.getElementById('whatsapp-quote-textarea');
-      if (!textarea) return;
-      if (!comboItems.length) {
-        textarea.value = 'Agrega productos al combo para generar el resumen de WhatsApp.';
-        return;
-      }
-      textarea.value = buildWhatsAppSummaryText();
-    }
-
-    function toggleQuoteBox() {
-      const box = document.getElementById('whatsapp-box-container');
-      const label = document.getElementById('toggle-quote-btn-label');
-      updateComboPreview();
-      const isHidden = box.classList.contains('hidden');
-      box.classList.toggle('hidden', !isHidden);
-      label.textContent = isHidden ? 'Ocultar mensaje' : 'Ver mensaje';
-    }
-
-    function copyWhatsAppSummary() {
-      if (!comboItems.length) {
-        showToast('Agrega al menos un producto al combo antes de copiar.', 'warning');
-        return;
-      }
-
-      const text = buildWhatsAppSummaryText();
-      document.getElementById('whatsapp-quote-textarea').value = text;
-
-      const helper = document.createElement('textarea');
-      helper.value = text;
-      helper.setAttribute('readonly', '');
-      helper.style.position = 'fixed';
-      helper.style.opacity = '0';
-      document.body.appendChild(helper);
-      helper.select();
-
-      let copied = false;
-      try {
-        copied = document.execCommand('copy');
-      } catch (e) {
-        copied = false;
-      }
-      document.body.removeChild(helper);
-
-      if (copied) {
-        showToast('Resumen del combo copiado para WhatsApp');
-      } else {
-        document.getElementById('whatsapp-box-container').classList.remove('hidden');
-        showToast('Selecciona y copia el texto desde la vista previa', 'warning');
+    // Actualizar descuento adicional
+    function updateDiscount(id, val) {
+      const prod = state.productos.find(p => p.id === id);
+      if (prod) {
+        prod.descuentoCOP = val ? parseFloat(val) : 0;
+        renderProductos();
       }
     }
 
-    // =========================================================================
-    // 7. NOTIFICACIONES Y SEGURIDAD HTML
-    // =========================================================================
-    function showToast(message, variant = 'success') {
-      const container = document.getElementById('toast-container');
-      const toast = document.createElement('div');
-      const isWarning = variant === 'warning';
-
-      toast.className = isWarning
-        ? 'bg-white border border-neutral-300 text-neutral-900 shadow-lg rounded-xl px-4 py-3 text-xs font-medium flex items-center gap-2 transition-all'
-        : 'bg-neutral-900 border border-neutral-800 text-white shadow-lg rounded-xl px-4 py-3 text-xs font-medium flex items-center gap-2 transition-all';
-
-      toast.innerHTML = `
-        <i data-lucide="${isWarning ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 shrink-0"></i>
-        <span>${escapeHtml(message)}</span>
-      `;
-
-      container.appendChild(toast);
-      lucide.createIcons();
-
-      setTimeout(() => {
-        toast.classList.add('opacity-0', 'translate-y-1');
-        setTimeout(() => toast.remove(), 250);
-      }, 2600);
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    // =========================================================================
-    // 8. INICIALIZACIÓN
-    // =========================================================================
+    // Inicialización
     document.addEventListener('DOMContentLoaded', () => {
-      const rateInput = document.getElementById('fx-rate-input');
-      rateInput.addEventListener('input', (e) => {
+      fetchTRM();
+      renderCategories();
+
+      document.getElementById('trm-input').addEventListener('input', (e) => {
         const val = parseFloat(e.target.value);
-        if (Number.isFinite(val) && val > 0) {
-          exchangeRate = val;
-          document.getElementById('fx-meta-text').textContent = 'Tasa ajustada manualmente';
-          recalculateAllViews();
+        if (!isNaN(val) && val > 0) {
+          state.trm = val;
+          renderProductos();
         }
       });
 
-      renderAllProducts();
-      renderCombo();
-      lucide.createIcons();
-
-      // Intento automático de actualización en segundo plano al cargar
-      updateExchangeRateFromMarket();
+      document.getElementById('btn-refresh-trm').addEventListener('click', fetchTRM);
     });
   </script>
 </body>
